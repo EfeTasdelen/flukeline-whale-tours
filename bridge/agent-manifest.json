@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "flukeline_tours"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

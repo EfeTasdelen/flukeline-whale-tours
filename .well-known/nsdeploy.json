@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "flukeline_tours",
+      "front_man": "flukeline_assistant",
+      "aliases": [
+        "flukeline_tours",
+        "flukeline_assistant"
+      ],
+      "url": "flukeline_tours"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

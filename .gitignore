@@ -1,0 +1,10 @@
+# Python: local environment, caches and the server's key
+.venv/
+__pycache__/
+.pytest_cache/
+backend/.env
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
