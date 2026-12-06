@@ -19,7 +19,8 @@ import { trustedHtml } from "../runtime/trusted-types.js";
  * A partner's agent calls them from the partner's page. Each read runs here, in a hidden
  * frame on this site's origin. The booking runs in a window on this site, where the
  * visitor confirms it. The trip book starts from the site's fixed reservations, like a
- * fresh tour page. A real site would read its own server here.
+ * fresh tour page, and when Flukeline's server runs it also counts the reservations stored
+ * in its database (booking-window.js connects to it).
  */
 class BridgeActions {
   /**

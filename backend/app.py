@@ -6,6 +6,7 @@ Run from the repository root:
 Then open http://127.0.0.1:5530
 
   /api/llm/...           LLM proxy to Groq with Flukeline's key from backend/.env (llm_proxy.py)
+  /api/catalog, /api/places, /api/reservations...   tours and reservations in SQLite (data_api.py, db.py)
   /agent-manifest.json   the manifest, pointing the runtime at /api/llm when a key is set, so visitors need no key
   everything else        the static site, with the same file types and headers as tools/serve.py
 
@@ -27,7 +28,7 @@ load_dotenv(BACKEND / ".env")   # GROQ_API_KEY and the optional limits; must run
 from fastapi import FastAPI, HTTPException, Request                     # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse                # noqa: E402
 
-from . import llm_proxy                                                 # noqa: E402
+from . import data_api, llm_proxy                                       # noqa: E402
 
 TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css",
          ".html": "text/html", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2",
@@ -43,6 +44,7 @@ PRIVATE_NAMES = {".env", ".env.example", ".gitignore", "requirements.txt", "star
 
 app = FastAPI(title="Flukeline API", version="1.0", docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
 app.include_router(llm_proxy.router)
+app.include_router(data_api.router)   # before the static catch-all below
 
 
 def site_headers(rel: str) -> dict:

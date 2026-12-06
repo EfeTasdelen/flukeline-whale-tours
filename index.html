@@ -6,54 +6,49 @@
     <meta name="description" content="Book whale-watching tours with careful operators at Cape Cod Bay, Monterey Bay, Húsavík and the Azores. Every tour shows its ethics badge.">
     <title>Flukeline Whale Tours · Book whale watching with an ethics badge</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="real.css">
+    <script src="vendor/leaflet/leaflet.js" defer></script>
     <script type="module" src="js/app.js"></script>
     <script type="module" src="site.js"></script>
+    <script type="module" src="js/spot-map.js"></script>
+    <script type="module" src="js/photos.js"></script>
+    <script type="module" src="js/views.js"></script>
   </head>
   <body>
-    <header>
+    <header class="site-top">
       <a class="brand" href="index.html">Flukeline <span>Whale Tours</span></a>
       <nav aria-label="Main navigation">
+        <a href="#home">Home</a>
         <a href="#trips">Tours</a>
-        <a href="#find">Book</a>
-        <a href="#basket">Basket</a>
+        <a href="#basket">Basket <span id="basket-count" class="basket-count" hidden></span></a>
         <a href="#manage">Manage reservation</a>
-        <a href="#assistant">Ask us</a>
         <a href="policies.html">Good to know</a>
+        <a href="#assistant">Ask our AI guide</a>
       </nav>
     </header>
     <main>
-      <section class="intro" aria-labelledby="welcome">
-        <p class="eyebrow">Cape Cod Bay · Monterey Bay · Húsavík · Azores</p>
-        <h1 id="welcome">Whale watching that keeps its distance.</h1>
-        <p>We book whale-watching trips with local operators, and we show how carefully each one behaves around whales.
-          Every tour carries an ethics badge, so you can pick the boat that gives the whales the most room.</p>
-        <p id="demo-note" class="note">Demo site for the Open Agentic Web Challenge: the operators, tours and prices are made up,
-          and reservations are kept in this page until you refresh it. Nothing is reserved or charged. If you use the assistant, it sends your messages, and the page data it
-          reads, to our LLM provider through Flukeline's server.</p>
-      </section>
-
-      <section id="trips" aria-labelledby="trips-heading">
-        <h2 id="trips-heading">Tours and prices</h2>
-        <p id="prices-note">Prices are per person in US dollars, and children under 4 go free. Every trip adds a marine
-          conservation fee of $2 per passenger aged 4 and over, which goes to whale research and rescue teams.</p>
-        <p id="ethics-note">How the ethics badges work: we check six practices. Keeping the legal distance, slowing to 10 knots
-          near whales, staying at most 30 minutes with one group, a naturalist on board, never putting guests in the water
-          with whales, and sharing sightings with researchers. All six earn a <strong>gold</strong> badge, four or five a
-          <strong>silver</strong> one. <a href="policies.html#ethics">More about the badges</a>.</p>
-        <div id="tour-list" class="tour-list"></div>
-        <noscript><p>Please turn on JavaScript to see our trips and reserve, or call us on 555-0193.</p></noscript>
-      </section>
-
-      <div class="booking-layout">
-        <section id="find" aria-labelledby="find-heading">
-          <h2 id="find-heading">Find a tour</h2>
-          <form id="find-form" novalidate>
-            <label for="find-spot">Where</label>
-            <select id="find-spot"></select>
-            <label for="find-date">Date</label>
-            <input id="find-date" type="date" required>
-            <fieldset id="find-tickets" class="tickets" tabindex="-1">
+      <div id="home" class="view" data-view="home">
+      <section class="hero" aria-labelledby="welcome">
+        <div class="hero-photo" data-photo="hero"></div>
+        <p class="hero-credit">Photo: Francesco Ungaro on Unsplash</p>
+        <div class="hero-inner">
+          <p class="eyebrow">4 spots · 7 tours · every boat rated</p>
+          <h1 id="welcome">Watch whales <em>the respectful way</em></h1>
+          <p class="hero-sub">Small boats, real naturalists and an ethics badge on every tour, so you can pick the boat that gives the whales the most room.</p>
+          <section id="find" class="finder" aria-labelledby="find-heading">
+            <h2 id="find-heading" class="visually-hidden">Find a tour</h2>
+          <form id="find-form" class="search-box" novalidate>
+            <div class="sf sf-where">
+              <label for="find-spot">Where</label>
+              <select id="find-spot"></select>
+            </div>
+            <div class="sf sf-date">
+              <label for="find-date">Date</label>
+              <input id="find-date" type="date" required>
+            </div>
+            <fieldset id="find-tickets" class="tickets sf" tabindex="-1">
               <legend>Tickets</legend>
               <div class="field-row">
                 <div class="field">
@@ -72,11 +67,84 @@
             </fieldset>
             <p id="booking-note" class="note">Tours run only in their whale season. Online booking closes at the end of the
               day before your trip. For trips today, ask the operator at the pier.</p>
-            <button type="submit">Show tours</button>
+            <button type="submit" class="search-go">Search tours</button>
           </form>
-          <ul id="departure-list" class="results"></ul>
-        </section>
-
+          </section>
+        </div>
+      </section>
+      <ul class="trust" aria-label="Why book with us">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg><span><b>Free cancellation</b>Until the end of the day before your trip</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><span><b>Reserve now, pay at the pier</b>Nothing to pay online</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M8.5 13 7 21l5-3 5 3-1.5-8"/></svg><span><b>Every boat ethics-rated</b>Six good practices checked</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6L12 16.4 6.6 19.4l1.3-6L3.4 9.3l6-.7z"/></svg><span><b>Weather checked every morning</b>If the skipper cancels, you pay nothing</span></li>
+      </ul>
+      <div class="demo-wrap">
+        <p id="demo-note" class="note">Demo site for the Open Agentic Web Challenge: the operators, tours and prices are made up,
+          and reservations are saved in Flukeline's demo database on this server. Nothing is charged. If you use the assistant, it sends your messages, and the page data it
+          reads, to our LLM provider through Flukeline's server.</p>
+      </div>
+      <section id="featured" aria-labelledby="featured-heading">
+        <div class="section-head">
+          <div><h2 id="featured-heading">Top-rated tours</h2><p>Best ethics badge first. Ratings are sample data for this demo.</p></div>
+          <a class="see-all" href="#trips">See all 7 tours →</a>
+        </div>
+        <div id="featured-list" class="tour-list"></div>
+      </section>
+      <section id="spots" aria-labelledby="spots-heading">
+        <div class="section-head"><div><h2 id="spots-heading">Where to go</h2><p>Four spots, each at its best in a different season. Pick one to search its tours.</p></div></div>
+        <div class="spots-layout">
+          <div id="spot-cards" class="spot-cards"></div>
+          <figure class="spot-map" aria-labelledby="spot-map-caption">
+            <div id="spot-map" class="spot-map-canvas"></div>
+            <figcaption id="spot-map-caption">
+              <span class="map-key map-key-gold">Gold tours here</span>
+              <span class="map-key map-key-silver">Silver at best</span>
+              <span class="map-hint">Drag or zoom the map. Pick a spot to see its tours.</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="ethics-band" aria-labelledby="ethics-heading">
+        <div>
+          <h2 id="ethics-heading">What the badge means</h2>
+          <p id="ethics-note">How the ethics badges work: we check six practices. Keeping the legal distance, slowing to 10 knots
+            near whales, staying at most 30 minutes with one group, a naturalist on board, never putting guests in the water
+            with whales, and sharing sightings with researchers. All six earn a <strong>gold</strong> badge, four or five a
+            <strong>silver</strong> one. <a href="policies.html#ethics">More about the badges</a>.</p>
+          <p class="legend"><span class="ribbon ribbon-gold">Gold · 6 of 6</span> <span class="ribbon ribbon-silver">Silver · 4 or 5</span> <span class="ribbon ribbon-none">No badge</span></p>
+        </div>
+        <ul class="ethics-list">
+          <li>Keeps the legal distance</li><li>Slows to 10 knots near whales</li><li>30 minutes per group, at most</li>
+          <li>A naturalist on every trip</li><li>Never puts guests in the water</li><li>Shares sightings with researchers</li>
+        </ul>
+      </section>
+      <section id="deepwatch" aria-labelledby="deepwatch-heading">
+        <h2 id="deepwatch-heading">Planning with Deepwatch</h2>
+        <p id="deepwatch-note">Not sure which whale or which spot? <a href="http://localhost:5520/">Deepwatch</a>, the whale guide,
+          can plan your trip and ask our assistant for free places from its own chat. It asks you before it contacts us,
+          and you type your name and contact details only in our booking window, never in its chat.</p>
+      </section>
+      </div>
+      <section id="results" class="view results-band" data-view="results" aria-labelledby="results-heading">
+        <p class="crumbs"><a href="#home">Home</a> › Search results · <a href="#find">Change search</a></p>
+        <h2 id="results-heading">Available departures</h2>
+        <ul id="departure-list" class="results"></ul>
+      </section>
+      <section id="trips" class="view" data-view="trips" aria-labelledby="trips-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="trips-heading">Tours and prices</h2>
+            <p id="prices-note">Prices are per person in US dollars, and children under 4 go free. Every trip adds a marine
+              conservation fee of $2 per passenger aged 4 and over, which goes to whale research and rescue teams.</p>
+          </div>
+        </div>
+        <div id="tour-filter" class="tour-filter" role="group" aria-label="Show tours at one spot"></div>
+        <div id="tour-list" class="tour-list"></div>
+        <p class="sample-note">Traveller ratings are sample data for this demo. Photos are free photos from <a href="https://unsplash.com/license">Unsplash</a>, not of these exact tours; each tour page names its photographers.</p>
+        <noscript><p>Please turn on JavaScript to see our trips and reserve, or call us on 555-0193.</p></noscript>
+      </section>
+      <section id="tour-view" class="view tour-page" data-view="tour" aria-live="polite"></section>
+      <div id="basket-view" class="view booking-layout" data-view="basket">
         <section id="basket" class="panel" aria-labelledby="basket-heading">
           <h2 id="basket-heading">Your basket</h2>
           <ul id="reserve-basket" class="basket" tabindex="-1"></ul>
@@ -110,8 +178,7 @@
           <div id="confirmation" class="confirmation" tabindex="-1" hidden></div>
         </section>
       </div>
-
-      <section id="manage" aria-labelledby="manage-heading">
+      <section id="manage" class="view" data-view="manage" aria-labelledby="manage-heading">
         <h2 id="manage-heading">Manage my reservation</h2>
         <p>Enter your reservation code and the last name on it to see your trips or cancel them.</p>
         <form id="manage-form" class="field-row" novalidate>
@@ -132,15 +199,8 @@
           To change a trip, cancel and reserve again, or call us on 555-0193.
           Please read <a href="policies.html#booking">booking and cancelling</a> first.</p>
       </section>
-
-      <section id="deepwatch" aria-labelledby="deepwatch-heading">
-        <h2 id="deepwatch-heading">Planning with Deepwatch</h2>
-        <p id="deepwatch-note">Not sure which whale or which spot? <a href="http://localhost:5520/">Deepwatch</a>, the whale guide,
-          can plan your trip and ask our assistant for free places from its own chat. It asks you before it contacts us,
-          and you type your name and contact details only in our booking window, never in its chat.</p>
-      </section>
-
-      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <section id="assistant" class="assistant chat-panel" aria-labelledby="assistant-heading" hidden>
+        <button type="button" class="chat-close" aria-label="Close the chat">×</button>
         <h2 id="assistant-heading">Ask Flukeline</h2>
         <p>Ask about our tours, ethics badges, times and prices, or let the assistant fill your basket, reserve tours and
           cancel a reservation for you.</p>
@@ -160,9 +220,15 @@
           <div data-ns-slot="chat"></div>
         </div>
       </section>
+      <button type="button" id="chat-bubble" class="chat-bubble" aria-controls="assistant" aria-expanded="false"><span aria-hidden="true">💬</span> Ask our AI guide</button>
       <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
     </main>
-    <footer>
+    <footer class="site-foot">
+      <div class="foot-cols">
+        <div><b>Flukeline Whale Tours</b><p>Book whale watching with careful operators. Every boat is rated on six good practices.</p><p class="foot-photos">Photos: Unsplash photographers, named on each tour page.</p></div>
+        <div><b>Destinations</b><a href="#tour-stellwagen-naturalist">Cape Cod Bay, USA</a><a href="#tour-monterey-biologist">Monterey Bay, USA</a><a href="#tour-husavik-schooner">Húsavík, Iceland</a><a href="#tour-pico-lookout">Pico and Faial, Azores</a></div>
+        <div><b>Help</b><a href="#manage">Manage my reservation</a><a href="policies.html#booking">Booking and cancelling</a><a href="policies.html#meeting-point">Meeting points</a><a href="#assistant">Ask our AI guide</a></div>
+      </div>
       <p id="contact-line">Flukeline Whale Tours (demo) · 555-0193 ·
         <a href="mailto:hello@flukeline.example.com">hello@flukeline.example.com</a></p>
       <p id="hours-line"><a href="policies.html">Good to know</a> · Phone lines open 8 am to 6 pm, Eastern time</p>

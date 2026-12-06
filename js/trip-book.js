@@ -4,18 +4,26 @@ import { TourData } from "./tour-data.js";
 import { TripRules } from "./trip-rules.js";
 
 /**
- * Keeps the tour company's reservations in memory and runs the operations:
+ * Keeps the tour company's reservations and runs the operations:
  * departures, quote, reserve, look up and cancel.
  *
  * Each operation returns an object. When the input breaks a rule, it holds
- * only errors, which maps form field names to messages. Reloading the page
- * starts again from the existing reservations in TourData.
+ * only errors, which maps form field names to messages.
+ *
+ * When the page is served by Flukeline's server, TripBook.store is its
+ * connection (server-sync.js): new reservations and cancels are saved in the
+ * database, and places other visitors took count too. Without it, the book
+ * keeps reservations in memory, and reloading the page starts again from the
+ * existing reservations in TourData.
  *
  * reserveErrors and cancelErrors run the checks of reserve and cancel
  * without changing anything, so a visitor can review a call first.
  */
 export class TripBook {
   /** Why a reservation whose first trip is today or earlier can't be cancelled online. */
+  /** The server connection (ServerSync), or null when there is none. */
+  static store = null;
+
   static TOO_LATE_TO_CANCEL = "Your first trip is today or has passed, so this reservation can't be cancelled online. "
     + "Please call us on 555-0193.";
 
@@ -88,9 +96,10 @@ export class TripBook {
    * :return: the adults plus children already booked
    */
   placesTaken(tourId, date, time) {
-    let taken = 0;
+    // The server counts the reservations it has stored, so the book counts only the others.
+    let taken = TripBook.store ? TripBook.store.placesTaken(tourId, date, time) : 0;
     for (const reservation of this.reservations) {
-      if (reservation.status !== "confirmed") continue;
+      if (reservation.status !== "confirmed" || reservation.saved) continue;
       for (const trip of reservation.trips) {
         if (trip.tourId === tourId && trip.date === date && trip.time === time) taken += trip.adults + trip.children;
       }
@@ -174,6 +183,8 @@ export class TripBook {
     if (Object.keys(errors).length > 0) return { errors };
     const reservation = TripBook.record(this.newCode(), trips, TripRules.cleanContact(contact));
     this.reservations.push(reservation);
+    // Saving runs in the background; reservation.saving tells when it is done.
+    if (TripBook.store) reservation.saving = TripBook.store.save(reservation);
     return { reservation };
   }
 
@@ -333,6 +344,7 @@ export class TripBook {
     if (found.errors) return found;
     found.reservation.status = "cancelled";
     found.cancelBy = null;
+    if (TripBook.store && found.reservation.saved) TripBook.store.cancel(found.reservation);
     return found;
   }
 
@@ -350,6 +362,23 @@ export class TripBook {
     if (found.reservation.status === "cancelled") return { errors: { code: "This reservation is already cancelled." } };
     if (!found.cancelBy) return { errors: { code: TripBook.TOO_LATE_TO_CANCEL } };
     return found;
+  }
+
+  /**
+   * Put a reservation stored on the server into the book, or update the copy
+   * the book has.
+   *
+   * :param stored: code, status, contact and trips, as the server gives them
+   * :return: the reservation in the book
+   */
+  adopt(stored) {
+    const reservation = TripBook.record(stored.code, stored.trips, TripRules.cleanContact(stored.contact));
+    reservation.status = stored.status === "cancelled" ? "cancelled" : "confirmed";
+    reservation.saved = true;
+    const index = this.reservations.findIndex((item) => item.code === reservation.code);
+    if (index >= 0) this.reservations[index] = reservation;
+    else this.reservations.push(reservation);
+    return reservation;
   }
 
   /**

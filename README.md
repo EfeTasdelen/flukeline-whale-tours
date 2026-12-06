@@ -45,6 +45,23 @@ key pays for chats on Flukeline's own page.
 The two sites use different host names (`localhost` and `127.0.0.1`) on purpose: on one
 host name the runtime's saved settings would be shared between them.
 
+## Database
+
+With the server running, tours and reservations live in SQLite: `backend/flukeline.db`,
+made on first start from `backend/schema.sql` (never committed; delete it to start over).
+
+- The catalog (tours, spots, species, practices, badges, limits) is filled from
+  `backend/catalog_seed.json`. After changing `js/tour-data.js`, run
+  `node tools/export_catalog.mjs`; the server rebuilds the catalog on its next start.
+- Reservations made on the page, by the assistant or through Deepwatch's booking window
+  are saved there, so they survive a refresh and a restart, and places taken by everyone
+  count on every departure. Any reservation can be looked up or cancelled by code and last name.
+- The API (`backend/data_api.py`, docs at `/api/docs`): `GET /api/catalog`, `GET /api/places`,
+  `POST /api/reservations`, `POST /api/reservations/lookup`, `POST /api/reservations/cancel`.
+
+Without the server (`tools/serve.py`), the page uses `js/tour-data.js` and keeps
+reservations in memory, as before.
+
 ## Ethics badges
 
 Each tour lists which of six practices it follows: keeps the legal distance (500 yards
@@ -92,9 +109,10 @@ node --test "tests/*.test.mjs"
 .venv\Scripts\python -m pytest backend -q
 ```
 
-31 site tests and 5 server tests. Site tests: the network and its actions with the real runtime and a scripted model
-(`agentified.test.mjs`), the shared reads and booking (`bridge_actions.test.mjs`), and the
-whale-tour rules: badges, seasons, spot filter, prices (`whale_tours.test.mjs`).
+36 site tests and 15 server tests (`backend/test_db.py` covers the database). Site tests: the network and its actions with the real runtime and a scripted model
+(`agentified.test.mjs`), the shared reads and booking (`bridge_actions.test.mjs`), the
+whale-tour rules: badges, seasons, spot filter, prices (`whale_tours.test.mjs`), and the
+page's link to the database (`server_sync.test.mjs`).
 
 `flukeline_tours.network.json` is built from `flukeline_tours.hocon`. Edit the `.hocon`,
 then rebuild with the challenge's `build_network.mjs`, as for Deepwatch.

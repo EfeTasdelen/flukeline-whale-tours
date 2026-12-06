@@ -1,3 +1,4 @@
+import { ServerSync } from "./server-sync.js";
 import { ToursPage } from "./tours-page.js";
 import { TripBasket } from "./trip-basket.js";
 import { TripBook } from "./trip-book.js";
@@ -27,4 +28,8 @@ export class App {
   }
 }
 
+// When Flukeline's server runs, the tours come from its database and reservations are saved there.
+// Without it (tools/serve.py, the tests), connect() gives null at once and the page uses tour-data.js.
+const store = await ServerSync.connect();
 App.page = App.start(document);
+if (store) await App.page.useServer(store);

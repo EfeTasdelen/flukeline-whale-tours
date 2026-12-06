@@ -3,6 +3,8 @@ import { FareCalculator } from "./fare-calculator.js";
 import { GoodToKnow } from "./good-to-know.js";
 import { TourData } from "./tour-data.js";
 import { TripBook } from "./trip-book.js";
+import { DEMO_RATINGS, stars } from "./demo-ratings.js";
+import { SPOT_PHOTOS, TOUR_PHOTOS } from "./photos.js";
 
 /**
  * Connects index.html to the trip book and the basket. The page's forms and
@@ -60,6 +62,55 @@ export class ToursPage {
     this.version = 0;
     // The validation messages on show, by form id prefix, so they can be removed without searching the page.
     this.shownErrors = new Map();
+    // The server connection (server-sync.js), or null when reservations live only in this page.
+    this.store = null;
+  }
+
+  /**
+   * Use Flukeline's server: show its problems, update when places change,
+   * and bring back the visitor's own reservations from earlier visits.
+   *
+   * :param store: the server connection
+   */
+  async useServer(store) {
+    this.store = store;
+    store.onChange = this.refresh.bind(this);
+    store.onProblem = this.serverProblem.bind(this);
+    await store.restore(this.book);
+    this.refresh();
+  }
+
+  /**
+   * Tell the visitor that the server refused a reservation or a cancel.
+   *
+   * :param message: what went wrong
+   * :param reservation: the reservation concerned
+   */
+  serverProblem(message, reservation) {
+    if (reservation.code === this.confirmedCode) {
+      const confirmation = this.byId("confirmation");
+      const line = this.element("p", message);
+      line.className = "error";
+      confirmation.append(line);
+    }
+    this.refresh();
+    this.announce(message);
+  }
+
+  /**
+   * Look a reservation up in the trip book, and on the server when the book
+   * doesn't have it (made in another browser, or before a refresh).
+   *
+   * :param code: the reservation code
+   * :param lastName: the last name on the reservation
+   * :return: the lookUp result, or a promise of it when the server is asked
+   */
+  lookUpAnywhere(code, lastName) {
+    const result = this.book.lookUp(code, lastName);
+    if (!result.errors || !this.store || result.errors.lastName || !String(code || "").trim()) return result;
+    return this.store.fetchInto(this.book, String(code).trim().toUpperCase(), lastName)
+      .then(() => this.book.lookUp(code, lastName))
+      .catch(() => result);
   }
 
   /**
@@ -80,11 +131,16 @@ export class ToursPage {
     const spot = this.byId("find-spot");
     spot.append(new Option("All spots", "", true, true));
     for (const [id, place] of Object.entries(TourData.SPOTS)) spot.append(new Option(`${place.name}, ${place.country}`, id));
-    for (const tour of TourData.TOURS) this.renderTour(tour);
+    // Best ethics badge first, as the search and the assistant offer them.
+    const rank = (tour) => TourData.BADGES.indexOf(TourData.badgeOf(tour));
+    for (const tour of [...TourData.TOURS].sort((a, b) => rank(a) - rank(b))) this.renderTour(tour);
+    this.renderSpotFilter();
+    this.renderSpotCards();
     this.byId("find-form").addEventListener("submit", this.search.bind(this));
     this.byId("reserve-form").addEventListener("submit", this.reserve.bind(this));
     this.byId("manage-form").addEventListener("submit", this.findReservation.bind(this));
     this.renderBasket();
+    this.searchFromAddress();
   }
 
   /**
@@ -150,33 +206,144 @@ export class ToursPage {
    *
    * :param tour: the tour
    */
+  /**
+   * A row of six marks, one per ethics practice: filled when the tour follows it.
+   *
+   * :param tour: the tour
+   * :return: the element, with a text the screen reader reads instead of the marks
+   */
+  practiceBar(tour) {
+    const all = Object.keys(TourData.PRACTICES);
+    const bar = this.element("p", "", "practice-bar");
+    bar.setAttribute("aria-label", `Follows ${tour.practices.length} of ${all.length} good practices`);
+    for (const key of all) {
+      const mark = this.element("span", "", tour.practices.includes(key) ? "on" : "off");
+      mark.setAttribute("aria-hidden", "true");
+      bar.append(mark);
+    }
+    const count = this.element("span", `${tour.practices.length} of ${all.length} good practices`, "practice-count");
+    count.setAttribute("aria-hidden", "true");
+    bar.append(count);
+    return bar;
+  }
+
   renderTour(tour) {
     const text = ToursPage.tourText(tour);
-    const highlights = this.element("ul", "", "highlights");
-    for (const highlight of tour.highlights) highlights.append(this.element("li", highlight));
     const ethics = ToursPage.ethicsOf(tour);
+    const rating = DEMO_RATINGS[tour.id];
+    const link = `#tour-${encodeURIComponent(tour.id)}`;
     const card = this.element("article", "", "tour");
     card.dataset.spot = tour.spotId;
-    const practices = this.element("ul", "", "practices");
-    for (const practice of ethics.follows) practices.append(this.element("li", practice, "yes"));
-    for (const practice of ethics.misses) practices.append(this.element("li", practice, "no"));
-    const details = this.element("details", "", "ethics-details");
-    details.append(this.element("summary", `Why ${ethics.label.toLowerCase()}? ${ethics.practices} good practices`), practices);
+    card.dataset.badge = ethics.badge;
+    // The picture, with the badge on it, opens the tour's own page.
+    const picture = this.element("a", "", "tour-photo");
+    picture.href = link;
+    picture.tabIndex = -1;
+    picture.setAttribute("aria-hidden", "true");
+    picture.dataset.photo = (TOUR_PHOTOS[tour.id] || ["fluke"])[0];
+    picture.append(this.element("span", ethics.label, `ribbon ribbon-${ethics.badge}`));
+    const title = this.element("h3", "");
+    const name = this.element("a", tour.name);
+    name.href = link;
+    title.append(name);
+    const hours = Math.floor(tour.minutes / 60);
+    const rest = tour.minutes % 60;
+    const length = rest ? `${hours} h ${rest} min` : `${hours} h`;
+    const price = this.element("p", "", "price");
+    price.append(this.element("span", "From "), this.element("strong", FareCalculator.money(tour.adultPrice).replace(/\.00$/, "")), this.element("span", " per adult"));
     card.append(
-      this.element("p", text.spot, "eyebrow"),
-      this.element("h3", tour.name),
+      picture,
+      this.element("p", `${TourData.SPOTS[tour.spotId].name} · ${TourData.SPOTS[tour.spotId].country}`, "eyebrow"),
+      title,
       this.element("p", `${ethics.label}${tour.certification ? " · " + tour.certification : ""}`, `badge badge-${ethics.badge}`),
-      this.element("p", `By ${tour.operator}, from ${tour.departsFrom}.`, "facts"),
-      this.element("p", `${tour.minutes} minutes ${text.travel}. ${tour.places} places.`, "facts"),
-      this.element("p", `${text.season} ${text.runs}`),
-      this.element("p", `Whales often seen: ${text.species}.`),
-      this.element("p", text.prices),
-      highlights,
-      this.element("p", tour.access, "note"),
-      this.element("p", text.ages, "note"),
-      details,
+      this.element("p", `${length} · ${tour.places} places · Free cancellation`, "facts"),
     );
+    if (rating) {
+      const score = this.element("p", "", "stars");
+      score.setAttribute("aria-label", `Sample rating ${rating.score} out of 5 from ${rating.count} reviews`);
+      score.append(this.element("span", stars(rating.score), "star-marks"), this.element("strong", String(rating.score)), this.element("span", `(${rating.count.toLocaleString("en-US")})`));
+      card.append(score);
+    }
+    card.append(this.element("p", `${text.season} ${text.runs}`, "when"), price);
     this.byId("tour-list").append(card);
+  }
+
+  /**
+   * Add the spot buttons above the cards: each shows only that spot's tours.
+   */
+  renderSpotFilter() {
+    const bar = this.byId("tour-filter");
+    const choices = [["", "All spots", TourData.TOURS.length]];
+    for (const [id, place] of Object.entries(TourData.SPOTS)) {
+      choices.push([id, place.name, TourData.TOURS.filter((t) => t.spotId === id).length]);
+    }
+    for (const [id, label, count] of choices) {
+      const button = this.button(`${label} ${count}`, this.showSpot.bind(this, id));
+      button.className = "filter-chip";
+      button.dataset.spot = id;
+      button.setAttribute("aria-pressed", String(id === ""));
+      bar.append(button);
+    }
+  }
+
+  /**
+   * Show only one spot's tour cards, or all of them.
+   *
+   * :param spotId: the spot id, or "" for all spots
+   */
+  showSpot(spotId) {
+    for (const button of this.byId("tour-filter").children) {
+      button.setAttribute("aria-pressed", String(button.dataset.spot === spotId));
+    }
+    for (const card of this.byId("tour-list").children) card.hidden = Boolean(spotId) && card.dataset.spot !== spotId;
+  }
+
+  /**
+   * Add a picture card for each watching spot. Picking one chooses it in the search.
+   */
+  renderSpotCards() {
+    const box = this.byId("spot-cards");
+    for (const [id, place] of Object.entries(TourData.SPOTS)) {
+      const tours = TourData.TOURS.filter((t) => t.spotId === id);
+      const months = new Set(tours.flatMap((t) => t.months));
+      const card = this.element("button", "", "spot-card");
+      card.type = "button";
+      card.dataset.photo = SPOT_PHOTOS[id] || "fluke";
+      const label = this.element("span", "", "spot-label");
+      label.append(this.element("strong", place.name), this.element("span", `${FareCalculator.count(tours.length, "tour")} · ${Calendar.describeMonths([...months].sort((a, b) => a - b))}`));
+      card.append(label);
+      card.addEventListener("click", this.chooseSpot.bind(this, id));
+      box.append(card);
+    }
+  }
+
+  /**
+   * Choose a spot: pick it in the search and show its tours.
+   *
+   * :param spotId: the spot id
+   */
+  chooseSpot(spotId) {
+    this.byId("find-spot").value = spotId;
+    this.showSpot(spotId);
+    const trips = this.byId("trips");
+    if (trips.scrollIntoView) trips.scrollIntoView({ block: "start" });
+  }
+
+  /**
+   * Fill the search from the address, as a tour's own page sends it
+   * (index.html?spot=...&date=...&adults=...), and run it.
+   */
+  searchFromAddress() {
+    const view = this.doc.defaultView;
+    if (!view || !view.location || !view.location.search) return;
+    const query = new URLSearchParams(view.location.search);
+    if (!query.get("date")) return;
+    this.byId("find-date").value = query.get("date");
+    if (query.get("spot")) this.byId("find-spot").value = query.get("spot");
+    for (const name of ["adults", "children", "under4s"]) {
+      if (query.get(name) !== null) this.byId(`find-${name}`).value = query.get(name);
+    }
+    this.search({ preventDefault() {} });
   }
 
   /**
@@ -198,6 +365,8 @@ export class ToursPage {
     const result = this.listDepartures(search);
     if (this.showErrors("find", result.errors)) return;
     this.announce(`${FareCalculator.count(result.departures.length, "trip")} on ${Calendar.format(search.date)}.`);
+    const results = this.byId("results");
+    if (results.scrollIntoView) results.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /**
@@ -212,7 +381,10 @@ export class ToursPage {
     list.replaceChildren();
     this.lastSearch = result.errors ? null : search;
     if (result.errors) return result;
-    for (const departure of result.departures) {
+    // Best ethics badge first, then by time, as the assistant offers them.
+    const rank = (d) => TourData.BADGES.indexOf(TourData.badgeOf(TourData.findById(TourData.TOURS, d.tourId)));
+    const shown = [...result.departures].sort((a, b) => rank(a) - rank(b));
+    for (const departure of shown) {
       const tour = TourData.findById(TourData.TOURS, departure.tourId);
       const left = departure.placesLeft > 0 ? `${FareCalculator.count(departure.placesLeft, "place")} left.` : "Full.";
       const item = this.element("li", "", "result");
@@ -220,6 +392,7 @@ export class ToursPage {
       item.append(
         this.element("h3", `${Calendar.formatTime(departure.time)} · ${tour.name}`),
         this.element("p", badge.label, `badge badge-${badge.id}`),
+        this.practiceBar(tour),
         this.element("p", `${TourData.SPOTS[tour.spotId].name} · ${tour.operator} · ${tour.minutes} minutes. ${left}`, "facts"),
       );
       if (departure.problem) {
@@ -385,6 +558,9 @@ export class ToursPage {
     const totalLine = this.byId("basket-total");
     totalLine.textContent = `Total: ${FareCalculator.money(priced.total)}, paid to the operator at the pier`;
     totalLine.hidden = priced.lines.length === 0;
+    const count = this.byId("basket-count");
+    count.textContent = String(priced.lines.length);
+    count.hidden = priced.lines.length === 0;
   }
 
   /**
@@ -507,7 +683,9 @@ export class ToursPage {
     event.preventDefault();
     const code = this.value("manage-code");
     const lastName = this.value("manage-lastName");
-    this.showReservation(this.book.lookUp(code, lastName), code, lastName);
+    const result = this.lookUpAnywhere(code, lastName);
+    if (result instanceof Promise) result.then((found) => this.showReservation(found, code, lastName));
+    else this.showReservation(result, code, lastName);
   }
 
   /**
@@ -519,7 +697,18 @@ export class ToursPage {
    * :return: the reservation, or a refusal
    */
   lookUpReservation(code, lastName) {
-    const result = this.book.lookUp(code, lastName);
+    const result = this.lookUpAnywhere(code, lastName);
+    if (result instanceof Promise) return result.then((found) => this.describeLookUp(found));
+    return this.describeLookUp(result);
+  }
+
+  /**
+   * Describe a lookUp result for the assistant.
+   *
+   * :param result: errors, or the reservation and cancelBy
+   * :return: the reservation, or a refusal
+   */
+  describeLookUp(result) {
     if (result.errors) return ToursPage.refusal(result.errors);
     return {
       ok: true,

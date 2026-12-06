@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Flukeline Whale Tours</title>
+    <!-- Tours now open inside index.html (index.html#tour-<id>), so the basket and the chat stay with the visitor.
+         This page sends old links there. -->
+    <script>
+      const id = new URLSearchParams(location.search).get("id") || "";
+      location.replace("index.html" + (id ? "#tour-" + encodeURIComponent(id) : "#trips"));
+    </script>
+  </head>
+  <body><p><a href="index.html#trips">See our tours</a></p></body>
+</html>

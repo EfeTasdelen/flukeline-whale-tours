@@ -3,6 +3,9 @@
 __pycache__/
 .pytest_cache/
 backend/.env
+# The database with visitors' reservations (made on first start)
+backend/flukeline.db
+backend/flukeline.db-*
 node_modules/
 .DS_Store
 Thumbs.db

@@ -4,7 +4,6 @@
 // reviewDetails() below uses the page object that js/app.js keeps. This module imports
 // js/app.js by the same URL index.html loads it from, so both share one page state.
 import { App } from "./js/app.js";
-import { ChatFollow } from "./chat-follow.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -58,8 +57,8 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
-      // The chat grows with the page, so the page scrolls to show new messages.
-      ChatFollow.start(document.querySelector("#agent-app"));
+      // The chat now opens in a panel that scrolls its own messages (js/views.js),
+      // so ChatFollow, which scrolled the whole page, is no longer started.
       // Flukeline's server pays for the model (llm_router.publisher_funded), so visitors
       // never add a key. Without that server, the page itself still works.
       const engine = booted.engine;
