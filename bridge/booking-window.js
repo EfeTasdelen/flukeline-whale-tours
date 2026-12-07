@@ -7,16 +7,23 @@
 // assistant gets back only the reservation code and the trip.
 import { Calendar } from "../js/calendar.js";
 import { FareCalculator } from "../js/fare-calculator.js";
+import { ServerSync } from "../js/server-sync.js";
 import { TourData } from "../js/tour-data.js";
 import { ToursPage } from "../js/tours-page.js";
 import { TripBook } from "../js/trip-book.js";
+
+// When Flukeline's server runs, this window (and the bridge frame, which imports this module)
+// reads the tours and the places taken from its database, and saves the booking there.
+await ServerSync.connect();
 
 /**
  * Shares a booking of one departure for a party, in one call, with the trip book rules
  * the page uses.
  *
- * The window starts a fresh trip book, like a fresh tour page, so the booking lives only
- * in that window. A real site would send it to its own server here.
+ * The window starts a fresh trip book, like a fresh tour page. When Flukeline's server
+ * runs, the book counts the places stored there and saves the booking in its database,
+ * so the visitor can find it later on the tour page. Without the server, the booking
+ * lives only in that window.
  */
 export class BookingWindow {
   /**
@@ -431,9 +438,9 @@ export class BookingWindow {
    * :param box: The window's content, replaced once the booking is made.
    * :param event: The submit event.
    */
-  static submit(state, box, event) {
+  static async submit(state, box, event) {
     event.preventDefault();
-    if (state.done) {
+    if (state.done || state.sending) {
       return;
     }
     const contact = {
@@ -448,6 +455,16 @@ export class BookingWindow {
       return;
     }
     const result = state.book.reserve([state.trip], contact);
+    if (result.reservation.saving) {
+      state.sending = true;
+      const saved = await result.reservation.saving;
+      state.sending = false;
+      if (!saved) {
+        BookingWindow.showErrors(state, {basket: result.reservation.saveProblem});
+        state.book.reservations.pop();
+        return;
+      }
+    }
     state.done = true;
     box.replaceChildren(BookingWindow.confirmation(state, result.reservation));
     state.resolve(BookingWindow.describe(result.reservation));
